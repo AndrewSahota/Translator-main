@@ -1,0 +1,1 @@
+"""Chunk extraction utilities for DOCX translator."""

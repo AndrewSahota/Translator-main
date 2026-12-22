@@ -1,0 +1,125 @@
+# Pre-commit hooks configuration for the translator project
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+
+repos:
+  # Standard pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^tests/.*\.md$
+      - id: end-of-file-fixer
+        exclude: ^tests/.*\.md$
+      - id: check-yaml
+        args: ['--unsafe']
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+      - id: debug-statements
+      - id: check-docstring-first
+
+  # Python import sorting
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        name: isort (python)
+        args: ["--profile", "black", "--line-length", "88"]
+
+  # Python code formatting
+  - repo: https://github.com/psf/black
+    rev: 23.12.1
+    hooks:
+      - id: black
+        language_version: python3
+        args: ["--line-length", "88"]
+
+  # Python linting
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.0.0
+    hooks:
+      - id: flake8
+        args: [
+          "--max-line-length=88",
+          "--extend-ignore=E203,W503,E501",
+          "--max-complexity=10"
+        ]
+        additional_dependencies:
+          - flake8-docstrings
+          - flake8-import-order
+          - flake8-bugbear
+
+  # Python security linting
+  - repo: https://github.com/pycqa/bandit
+    rev: 1.7.5
+    hooks:
+      - id: bandit
+        args: ["-r", "src/"]
+        exclude: ^tests/
+
+  # Type checking with mypy
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.8.0
+    hooks:
+      - id: mypy
+        additional_dependencies: [
+          types-requests,
+          types-setuptools,
+          pydantic
+        ]
+        args: [
+          "--ignore-missing-imports",
+          "--no-strict-optional",
+          "--warn-redundant-casts",
+          "--warn-unused-ignores"
+        ]
+
+  # Local hooks for project-specific checks
+  - repo: local
+    hooks:
+      # Run pytest on staged Python files
+      - id: pytest-check
+        name: pytest-check
+        entry: poetry run pytest
+        language: system
+        pass_filenames: false
+        always_run: false
+        stages: [pre-push]
+        types: [python]
+
+      # Validate configuration schemas
+      - id: config-validation
+        name: Validate configuration schemas
+        entry: python -c "from src.config.settings import TranslationSettings; TranslationSettings()"
+        language: system
+        files: ^src/config/.*\.py$
+        pass_filenames: false
+
+      # Check for potential secrets (simplified version)
+      - id: secret-check
+        name: Check for hardcoded secrets
+        entry: bash -c 'if grep -r "sk-[a-zA-Z0-9]\{48\}" "$@"; then echo "Potential OpenAI API key found"; exit 1; fi'
+        language: system
+        files: \.(py|json|yaml|yml|env)$
+        pass_filenames: true
+
+# Configuration for specific tools
+default_stages: [commit]
+fail_fast: false
+minimum_pre_commit_version: '3.0.0'
+
+# Global exclusions
+exclude: |
+  (?x)^(
+    \.venv/.*|
+    \.pytest_cache/.*|
+    __pycache__/.*|
+    \.mypy_cache/.*|
+    build/.*|
+    dist/.*|
+    \.eggs/.*|
+    .*\.egg-info/.*
+  )$
